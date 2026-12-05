@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { accepts } from '../src/logic.ts';
+import { accepts, explain, label } from '../src/logic.ts';
 test('quotients are exact and differences ignore order', () => {
  assert.equal(accepts({op:'/',target:2},[4,2]),true);
  assert.equal(accepts({op:'/',target:2},[3,2]),false);
@@ -78,4 +78,22 @@ test('validated saves preserve notes, partial entries, undo/redo and earned repl
 });
 test('invalid cell indices are rejected for entries and notes',()=>{
  const s=blank(4);for(const index of [NaN,0.5,-1,16,Infinity]){assert.equal(edit(s,index,2,false),s);assert.equal(edit(s,index,2,true),s);}
+});
+
+test('selected cage hints explain rule details not visible in terse labels', () => {
+ assert.equal(label({op:'-',target:2}),'2−');
+ assert.match(explain({op:'-',target:2,cells:[0,1]}),/larger number minus the smaller equals 2.*Either order/);
+ assert.equal(label({op:'/',target:3}),'3÷');
+ assert.match(explain({op:'/',target:3,cells:[0,1]}),/divided by the smaller equals exactly 3.*Either order/);
+ assert.match(explain({op:'odd',cells:[0,1]}),/Every cell.*odd/);
+ assert.match(explain({op:'even',cells:[0,1]}),/Every cell.*even/);
+ assert.match(explain({op:'straight',cells:[0,1,2]}),/3 numbers.*consecutive set.*without repeats/);
+ assert.match(explain({op:'<',cells:[0,1]}),/cell marked 1 is smaller than the cell marked 2/);
+});
+
+test('ambiguous boards do not advertise a forced entry', () => {
+ const p: Puzzle={...puzzles[0],size:2,cages:[{op:'+',target:3,cells:[0,1]},{op:'+',target:3,cells:[2,3]}]};
+ const result=hint(p,[0,0,0,0]);
+ assert.match(result.text,/No forced entry found/);
+ assert.equal(result.cell,undefined);
 });

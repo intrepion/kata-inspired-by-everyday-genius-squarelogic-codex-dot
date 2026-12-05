@@ -45,4 +45,25 @@ test('pencils, history, modal reset and completed lantern progression survive pe
  click('#reset');click('#confirm-reset');assert.ok(now().values.every(v=>v===0));assert.equal(state().sessions[puzzles[0].id].earned,true);
  click('#undo');assert.deepEqual(now().values,solution);click('#next');assert.equal(state().active,1);
  click('#brand');assert.equal(state().active,0);assert.deepEqual(now().values,solution);
+ const width=puzzles[0].size;
+ click('[data-cell="0"]');key('ArrowLeft');assert.equal(active.dataset.cell,'0');
+ key('ArrowUp');assert.equal(active.dataset.cell,'0');
+ key('ArrowDown');assert.equal(active.dataset.cell,String(width));
+ key('ArrowUp');assert.equal(active.dataset.cell,'0');
+ key('ArrowRight');key('ArrowLeft');assert.equal(active.dataset.cell,'0');
+ key('Backspace');assert.equal(now().values[0],0);
+ key('z',{ctrlKey:true});assert.equal(now().values[0],solution[0]);
+ click('[data-puzzle="1"]');assert.equal(state().active,1);
+ click('#guide');click('#begin');assert.equal(query('#tutorial').open,false);
+ click('#check');assert.match(html,/can be extended to a valid solution/);
+ click('[data-cell="0"]');key('1');
+ click('[data-cell="1"]');key('1');
+ click('#check');assert.match(html,/contradict the puzzle rules/);
+ click('#undo');click('#redo');assert.equal(state().sessions[puzzles[1].id].now.values[1],1);
+ const savedBeforeDenial=saved;
+ localStorage.setItem=()=>{throw Error('Storage denied');};
+ key('Delete');
+ assert.match(html,/Could not save/);
+ assert.equal(saved,savedBeforeDenial);
+
 });
