@@ -21,9 +21,9 @@ for (const file of files) {
   });
   const code = instrumenter.instrumentSync(fs.readFileSync(url, 'utf8'), file);
   zero[file] = instrumenter.lastFileCoverage();
-  if (out && file !== 'scripts/serve.mjs') {
+  if (out) {
     let source;
-    try { source = stripTypeScriptTypes(code); }
+    try { source = file.endsWith('.ts') ? stripTypeScriptTypes(code) : code; }
     catch (error) {
       if (error.code !== 'ERR_UNSUPPORTED_TYPESCRIPT_SYNTAX') throw error;
       const result = ts.transpileModule(code, {
@@ -56,6 +56,13 @@ if (out) {
       if (url === new URL('src/puzzles.json', root).href) {
         return next(url, { ...context, importAttributes: { ...context.importAttributes, type: 'json' } });
       }
+      if (url === process.env.LEDGER_PREVIEW_ENTRY) {
+        const server = new URL('scripts/serve.mjs', root);
+        if (!fs.readFileSync(new URL(url)).equals(fs.readFileSync(server))) {
+          throw new Error('Preview fixture is not an exact copy of the authored server.');
+        }
+        return { format: 'module', source: runtime.get(server.href), shortCircuit: true };
+      }
       if (runtime.has(url)) return { format: 'module', source: runtime.get(url), shortCircuit: true };
       return next(url, context);
     },
@@ -66,7 +73,7 @@ if (out) {
 } else {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'lantern-ledger-coverage-'));
   try {
-    const tests = ['tests/domain.test.ts', 'tests/coverage/entry.test.mjs'];
+    const tests = ['tests/domain.test.ts', 'tests/coverage/entry.test.mjs', 'tests/coverage/preview.test.mjs'];
     for (const test of tests) fs.accessSync(new URL(test, root), fs.constants.R_OK);
     const run = spawnSync(process.execPath, ['--import', fileURLToPath(import.meta.url), '--test', ...tests],
       { cwd: root, stdio: 'inherit', env: { ...process.env, LEDGER_COVERAGE_DIR: dir } });
@@ -82,10 +89,9 @@ if (out) {
       }
       map.merge(raw);
     }
-    if (files.some(file => file !== 'scripts/serve.mjs' && !observed.has(file))) {
+    if (files.some(file => !observed.has(file))) {
       throw new Error('Missing authored app observations.');
     }
-    console.log('Preview server included at zero; no HTTP server is started.');
     for (const kind of ['lines', 'branches']) {
       const { covered, total } = map.getCoverageSummary()[kind];
       console.log(`First-party app ${kind}: ${covered}/${total} (${(100 * covered / total).toFixed(2)}%)`);
