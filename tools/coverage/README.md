@@ -2,8 +2,9 @@
 
 On Node 24, run `npm ci --prefix tools/coverage --ignore-scripts`, then
 `npm run coverage`. The report includes all three authored browser modules
-(logic, main, state) and the local preview server. The server is not launched:
-its executable lines and branches remain in the denominator at zero hits.
+(logic, main, state) and the local preview server. An instrumented copy of the server runs on loopback only, in a temporary
+fixture with synthetic files. Its coverage is reported under the same authored
+source.
 GitHub Pages publishes only Vite's static dist directory.
 
 The domain tests and app event handlers run using Node; UI checks use DOM

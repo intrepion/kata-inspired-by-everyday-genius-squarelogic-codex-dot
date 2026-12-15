@@ -60,6 +60,21 @@ test('pencils, history, modal reset and completed lantern progression survive pe
  click('[data-cell="1"]');key('1');
  click('#check');assert.match(html,/contradict the puzzle rules/);
  click('#undo');click('#redo');assert.equal(state().sessions[puzzles[1].id].now.values[1],1);
+ click('#hint');assert.match(html,/cannot lead to a valid board/);
+ const beforeIgnored=saved;
+ key('1',{altKey:true});key('a',{ctrlKey:true});key('1',{repeat:true});key('ArrowRight',{target:new El('')});
+ assert.equal(saved,beforeIgnored,'shortcuts and arrows outside the board leave progress intact');
+ for(const [page,puzzle] of puzzles.entries()){
+  click('[data-puzzle="'+page+'"]');
+  const solved=solve(puzzle)[0];
+  for(const [i,value] of solved.entries()){
+   click('[data-cell="'+i+'"]');
+   key(String(value));
+  }
+  assert.equal(state().sessions[puzzle.id].earned,true);
+ }
+ assert.match(html,/The collection is complete\. All six lanterns are lit/);
+ assert.equal(byId('next'),undefined,'the last page cannot advance past the collection');
  const savedBeforeDenial=saved;
  localStorage.setItem=()=>{throw Error('Storage denied');};
  key('Delete');

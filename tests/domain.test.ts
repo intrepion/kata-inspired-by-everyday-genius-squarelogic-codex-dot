@@ -97,3 +97,42 @@ test('ambiguous boards do not advertise a forced entry', () => {
  assert.match(result.text,/No forced entry found/);
  assert.equal(result.cell,undefined);
 });
+
+test('missing operands or targets cannot satisfy a numeric rule', () => {
+ assert.equal(accepts({op:'+' ,target:0},[]),false);
+ assert.equal(accepts({op:'/'},[4,2]),false);
+ assert.equal(label({op:'straight'}),'RUN');
+ assert.equal(label({op:'<'}),'1 < 2');
+ assert.equal(label({op:'×',target:8}),'8×');
+ const p=puzzles[0];
+ const solution=solve(p)[0];
+ assert.match(hint(p,solution).text,/This lantern is lit/);
+ assert.equal(hint(p,solution).cell,undefined);
+});
+
+test('clearing notes is undoable, but edits on a filled cell or empty history are no-ops', () => {
+ const empty=blank(4);
+ assert.equal(undo(empty),empty);
+ assert.equal(redo(empty),empty);
+ assert.equal(reset(empty),empty);
+ const ink=edit(empty,0,2,false);
+ assert.equal(edit(ink,0,3,true),ink);
+ const penciled=edit(empty,1,4,true);
+ const cleared=edit(penciled,1,0,true);
+ assert.equal(cleared.now.values[1],0);
+ assert.deepEqual(cleared.now.notes[1],[]);
+ assert.deepEqual(undo(cleared).now.notes[1],[4]);
+});
+
+test('non-array save notes are normalized without dropping valid entries', () => {
+ const p=puzzles[0];
+ const s=blank(p.size);
+ s.now.values[0]=2;
+ const recovered=decode(JSON.stringify({version:1,active:0,sessions:{
+  [p.id]:{now:{values:s.now.values,notes:null},past:null,future:'old',earned:false},
+ }}),[p]);
+ assert.equal(recovered.sessions[p.id].now.values[0],2);
+ assert.ok(recovered.sessions[p.id].now.notes.every(ns=>ns.length===0));
+ assert.deepEqual(recovered.sessions[p.id].past,[]);
+ assert.deepEqual(recovered.sessions[p.id].future,[]);
+});
